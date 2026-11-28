@@ -151,14 +151,16 @@ class KeyboardBar extends StatelessWidget {
       children: [
         if (showNavigation) ...[
           _navButton(
-            tooltip: 'Previous',
+            label: 'Previous',
             enabled: canGoPrevious,
             onPressed: onPrevious,
             icon: style.previousIcon ??
                 const Icon(Icons.keyboard_arrow_up_rounded),
           ),
+          // Native iOS 26 spacing between the two chevrons.
+          if (style.cupertinoButtons) const SizedBox(width: 8),
           _navButton(
-            tooltip: 'Next',
+            label: 'Next',
             enabled: canGoNext,
             onPressed: onNext,
             icon:
@@ -172,22 +174,30 @@ class KeyboardBar extends StatelessWidget {
   }
 
   Widget _navButton({
-    required String tooltip,
+    required String label,
     required bool enabled,
     required VoidCallback? onPressed,
     required Widget icon,
   }) {
     // IconTheme so custom icons pick up the enabled/disabled color without
     // having to hardcode it.
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: enabled ? onPressed : null,
-      icon: IconTheme.merge(
-        data: IconThemeData(
-          color: enabled ? style.foregroundColor : style.disabledColor,
-        ),
-        child: icon,
+    final themed = IconTheme.merge(
+      data: IconThemeData(
+        color: enabled ? style.foregroundColor : style.disabledColor,
       ),
+      child: icon,
+    );
+    if (style.cupertinoButtons) {
+      return _CupertinoBarButton(
+        label: label,
+        onPressed: enabled ? onPressed : null,
+        child: themed,
+      );
+    }
+    return IconButton(
+      tooltip: label,
+      onPressed: enabled ? onPressed : null,
+      icon: themed,
     );
   }
 
@@ -200,28 +210,107 @@ class KeyboardBar extends StatelessWidget {
 
     return [
       if (showSubmit && submitText != null)
-        TextButton(
+        _textButton(
+          label: submitText!,
           onPressed: onSubmit,
-          child: Text(submitText!, style: style.submitTextStyle),
+          textStyle: style.submitTextStyle,
         ),
       if (showDone) doneWidget ?? _doneButton(),
     ];
   }
 
+  Widget _textButton({
+    required String label,
+    required VoidCallback? onPressed,
+    required TextStyle textStyle,
+  }) {
+    final text = Text(label, style: textStyle);
+    if (style.cupertinoButtons) {
+      return _CupertinoBarButton(
+        label: label,
+        onPressed: onPressed,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: text,
+      );
+    }
+    return TextButton(onPressed: onPressed, child: text);
+  }
+
   Widget _doneButton() {
     final icon = style.doneIcon;
     if (icon == null) {
-      return TextButton(
+      return _textButton(
+        label: doneText,
         onPressed: onDone,
-        child: Text(doneText, style: style.doneTextStyle),
+        textStyle: style.doneTextStyle,
       );
     }
-    return IconButton(
-      tooltip: doneText,
-      onPressed: onDone,
-      icon: IconTheme.merge(
-        data: IconThemeData(color: style.foregroundColor),
-        child: icon,
+    final themed = IconTheme.merge(
+      data: IconThemeData(color: style.foregroundColor),
+      child: icon,
+    );
+    if (style.cupertinoButtons) {
+      return _CupertinoBarButton(
+        label: doneText,
+        onPressed: onDone,
+        child: themed,
+      );
+    }
+    return IconButton(tooltip: doneText, onPressed: onDone, icon: themed);
+  }
+}
+
+/// iOS-style bar button: fades while pressed, no ripple and no tooltip.
+class _CupertinoBarButton extends StatefulWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final EdgeInsetsGeometry? padding;
+  final Widget child;
+
+  const _CupertinoBarButton({
+    required this.label,
+    required this.onPressed,
+    required this.child,
+    this.padding,
+  });
+
+  @override
+  State<_CupertinoBarButton> createState() => _CupertinoBarButtonState();
+}
+
+class _CupertinoBarButtonState extends State<_CupertinoBarButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    // Matches CupertinoButton: dim instantly on press, recover gently.
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        onTap: widget.onPressed,
+        child: AnimatedOpacity(
+          opacity: _pressed ? 0.4 : 1,
+          duration: Duration(milliseconds: _pressed ? 0 : 180),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 46),
+            child: Padding(
+              padding: widget.padding ?? EdgeInsets.zero,
+              child: Center(widthFactor: 1, child: widget.child),
+            ),
+          ),
+        ),
       ),
     );
   }

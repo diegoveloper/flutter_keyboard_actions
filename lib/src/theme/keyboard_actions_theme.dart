@@ -71,8 +71,12 @@ class KeyboardActionsThemeData
   final Widget? nextIcon;
 
   /// When set, Done is shown as this icon instead of the [doneText] label.
-  /// The label is still used as the tooltip.
+  /// The label is still used for accessibility.
   final Widget? doneIcon;
+
+  /// iOS-style buttons: they fade while pressed instead of showing a Material
+  /// ripple, and show no tooltips. Labels are kept for accessibility.
+  final bool? cupertinoButtons;
 
   /// Replaces the content of the bar (arrows and Done / Submit).
   ///
@@ -117,6 +121,7 @@ class KeyboardActionsThemeData
     this.previousIcon,
     this.nextIcon,
     this.doneIcon,
+    this.cupertinoButtons,
     this.barBuilder,
     this.integratedBar,
     this.doneText,
@@ -141,23 +146,26 @@ class KeyboardActionsThemeData
     return const KeyboardActionsThemeData(
       barColor: CupertinoDynamicColor.withBrightness(
         color: Color(0xFFFFFFFF),
-        darkColor: Color(0xFF3A3A3C),
+        darkColor: Color(0xFF636366),
       ),
       foregroundColor: CupertinoColors.label,
       disabledColor: CupertinoColors.tertiaryLabel,
-      barHeight: 44,
+      barHeight: 48,
       elevation: 2,
-      borderRadius: BorderRadius.all(Radius.circular(22)),
-      keyboardGap: 8,
-      horizontalMargin: 8,
-      padding: EdgeInsets.symmetric(horizontal: 4),
+      borderRadius: BorderRadius.all(Radius.circular(24)),
+      keyboardGap: 10,
+      horizontalMargin: 20,
+      padding: EdgeInsets.zero,
+      doneTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       submitTextStyle: TextStyle(
         color: CupertinoColors.systemBlue,
-        fontWeight: FontWeight.w600,
+        fontSize: 17,
+        fontWeight: FontWeight.w400,
       ),
-      previousIcon: Icon(CupertinoIcons.chevron_up),
-      nextIcon: Icon(CupertinoIcons.chevron_down),
-      doneIcon: _CupertinoDoneIcon(),
+      previousIcon: Icon(CupertinoIcons.chevron_up, size: 26),
+      nextIcon: Icon(CupertinoIcons.chevron_down, size: 26),
+      doneIcon: Icon(CupertinoIcons.checkmark_alt, size: 30),
+      cupertinoButtons: true,
     );
   }
 
@@ -177,6 +185,7 @@ class KeyboardActionsThemeData
     Widget? previousIcon,
     Widget? nextIcon,
     Widget? doneIcon,
+    bool? cupertinoButtons,
     KeyboardBarBuilder? barBuilder,
     bool? integratedBar,
     String? doneText,
@@ -197,6 +206,7 @@ class KeyboardActionsThemeData
       previousIcon: previousIcon ?? this.previousIcon,
       nextIcon: nextIcon ?? this.nextIcon,
       doneIcon: doneIcon ?? this.doneIcon,
+      cupertinoButtons: cupertinoButtons ?? this.cupertinoButtons,
       barBuilder: barBuilder ?? this.barBuilder,
       integratedBar: integratedBar ?? this.integratedBar,
       doneText: doneText ?? this.doneText,
@@ -222,6 +232,7 @@ class KeyboardActionsThemeData
       previousIcon: other.previousIcon,
       nextIcon: other.nextIcon,
       doneIcon: other.doneIcon,
+      cupertinoButtons: other.cupertinoButtons,
       barBuilder: other.barBuilder,
       integratedBar: other.integratedBar,
       doneText: other.doneText,
@@ -255,6 +266,7 @@ class KeyboardActionsThemeData
       previousIcon: snapToOther ? other.previousIcon : previousIcon,
       nextIcon: snapToOther ? other.nextIcon : nextIcon,
       doneIcon: snapToOther ? other.doneIcon : doneIcon,
+      cupertinoButtons: snapToOther ? other.cupertinoButtons : cupertinoButtons,
       barBuilder: snapToOther ? other.barBuilder : barBuilder,
       integratedBar: snapToOther ? other.integratedBar : integratedBar,
       doneText: snapToOther ? other.doneText : doneText,
@@ -290,6 +302,7 @@ class KeyboardActionsThemeData
         other.previousIcon == previousIcon &&
         other.nextIcon == nextIcon &&
         other.doneIcon == doneIcon &&
+        other.cupertinoButtons == cupertinoButtons &&
         other.barBuilder == barBuilder &&
         other.integratedBar == integratedBar &&
         other.doneText == doneText &&
@@ -312,33 +325,12 @@ class KeyboardActionsThemeData
         previousIcon,
         nextIcon,
         doneIcon,
+        cupertinoButtons,
         barBuilder,
         integratedBar,
         doneText,
         submitText,
       );
-}
-
-/// Checkmark in a filled circle, the iOS 26 Done button.
-class _CupertinoDoneIcon extends StatelessWidget {
-  const _CupertinoDoneIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: CupertinoColors.systemBlue.resolveFrom(context),
-        shape: BoxShape.circle,
-      ),
-      child: const Icon(
-        CupertinoIcons.checkmark,
-        size: 18,
-        color: CupertinoColors.white,
-      ),
-    );
-  }
 }
 
 /// Applies a [KeyboardActionsThemeData] to every `KeyboardActions` below it.

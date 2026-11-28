@@ -202,6 +202,10 @@ class KeyboardActionsState extends State<KeyboardActions>
   /// the keyboard will land before its insets finish animating in.
   double _knownKeyboardHeight = 0;
 
+  /// Keyboard height when the current dismissal started, or `null` while the
+  /// keyboard is not closing.
+  double? _closingFromHeight;
+
   /// Route hosting this widget, watched so the bar leaves with its page.
   ModalRoute<dynamic>? _route;
 
@@ -939,6 +943,16 @@ class KeyboardActionsState extends State<KeyboardActions>
       return const SizedBox.shrink();
     }
 
+    // The system keyboard has finished closing after a dismiss. Stop drawing
+    // now: the focus-gap debounce would otherwise park the bar at the bottom
+    // edge for a moment after the keyboard is gone.
+    final keyboardClosed = _footer == null &&
+        !_navigating &&
+        _sessionKeyboardHeight > 0 &&
+        _realKeyboardHeight(context) == 0 &&
+        _focusedManagedNode() == null;
+    if (keyboardClosed) return const SizedBox.shrink();
+
     final keyboardHeight = _overlayKeyboardHeight(context);
     final keyboardShowing = keyboardHeight > 0;
     final safeBottom =
@@ -961,7 +975,22 @@ class KeyboardActionsState extends State<KeyboardActions>
         nodes.length > 1 &&
         (field?.widget.showArrows ?? true);
 
-    final bottomGap = showBar ? style.keyboardGap : 0;
+    final bottomGap = showBar ? style.keyboardGap : 0.0;
+
+    // Like a native accessory view, slide off the screen together with a
+    // closing keyboard instead of settling on the bottom edge.
+    final closing = _footer == null &&
+        !_navigating &&
+        keyboardShowing &&
+        _focusedManagedNode() == null;
+    var closingSlide = 0.0;
+    if (closing && showBar) {
+      final from = _closingFromHeight ??= keyboardHeight;
+      final progress = 1 - (keyboardHeight / from).clamp(0.0, 1.0);
+      closingSlide = progress * (style.height + bottomGap);
+    } else {
+      _closingFromHeight = null;
+    }
 
     // Submit is the primary action on the last field, so it takes Done's place
     // instead of sitting next to it.
@@ -1011,7 +1040,8 @@ class KeyboardActionsState extends State<KeyboardActions>
       builder: (overlayContext, _) {
         final bottom =
             _keyboardBottomInOverlay(overlayContext, keyboardHeight) +
-                bottomGap;
+                bottomGap -
+                closingSlide;
         return Stack(
           children: [
             Positioned(

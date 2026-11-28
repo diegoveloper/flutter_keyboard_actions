@@ -22,6 +22,7 @@ class KeyboardBarStyle {
   final Widget? previousIcon;
   final Widget? nextIcon;
   final Widget? doneIcon;
+  final bool cupertinoButtons;
 
   /// Gap between bar and system keyboard (iOS 26+).
   final double keyboardGap;
@@ -42,6 +43,7 @@ class KeyboardBarStyle {
     this.previousIcon,
     this.nextIcon,
     this.doneIcon,
+    this.cupertinoButtons = false,
     this.keyboardGap = 0,
     this.horizontalMargin = 0,
   });
@@ -100,6 +102,7 @@ class KeyboardBarStyle {
       previousIcon: data.previousIcon,
       nextIcon: data.nextIcon,
       doneIcon: data.doneIcon,
+      cupertinoButtons: data.cupertinoButtons ?? false,
       keyboardGap: data.keyboardGap ?? (rounded ? 8 : 0),
       horizontalMargin: floating ? (data.horizontalMargin ?? 0) : 0,
     );

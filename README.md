@@ -233,6 +233,7 @@ Resolution order: `KeyboardActions.theme` → `KeyboardActionsTheme` → `ThemeD
 | `submitTextStyle` | w600, `foregroundColor` | Submit label style |
 | `previousIcon` / `nextIcon` | chevrons | Custom arrow icons |
 | `doneIcon` | none | Show Done as an icon instead of a label |
+| `cupertinoButtons` | `false` | iOS-style buttons: fade while pressed, no ripple and no tooltips |
 | `barBuilder` | none | Replace the content of the bar |
 | `doneText` | `'Done'` | Done label, set here to localize app-wide |
 | `submitText` | `'Submit'` | Submit label |

@@ -95,6 +95,54 @@ void main() {
     });
   });
 
+  testWidgets('bar is gone as soon as the keyboard finishes closing',
+      (tester) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await pumpKeyboardApp(
+      tester,
+      child: KeyboardActions.done(child: TextField(focusNode: focus)),
+    );
+
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(find.byType(KeyboardBar), findsOneWidget);
+
+    final screenHeight = tester.view.physicalSize.height /
+        tester.view.devicePixelRatio;
+    final openBottom = tester.getRect(find.byType(KeyboardBar)).bottom;
+    expect(openBottom, moreOrLessEquals(screenHeight - 300));
+
+    await tester.tap(find.text('Done'));
+    await tester.pump();
+    // Still riding the keyboard down while it animates out.
+    expect(find.byType(KeyboardBar), findsOneWidget);
+
+    // Halfway down, the bar has slid past the keyboard top so it leaves the
+    // screen together with the keyboard.
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 150 * tester.view.devicePixelRatio,
+    );
+    await tester.pump();
+    final barHeight = tester.getSize(find.byType(KeyboardBar)).height;
+    expect(
+      tester.getRect(find.byType(KeyboardBar)).bottom,
+      moreOrLessEquals(screenHeight - 150 + barHeight / 2),
+    );
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    // Well before the focus-gap debounce would tear the overlay down.
+    expect(find.byType(KeyboardBar), findsNothing);
+
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('doneIcon replaces the Done label and still dismisses',
       (tester) async {
     final focus = await showBar(
@@ -238,11 +286,13 @@ void main() {
       return resolved;
     }
 
-    testWidgets('floats with a margin on every platform', (tester) async {
+    testWidgets('matches the native iOS 26 metrics', (tester) async {
       final style = await resolve(tester, Brightness.light);
-      expect(style.borderRadius, isNotNull);
-      expect(style.keyboardGap, 8);
-      expect(style.horizontalMargin, 8);
+      expect(style.height, 48);
+      expect(style.borderRadius, BorderRadius.circular(24));
+      expect(style.keyboardGap, 10);
+      expect(style.horizontalMargin, 20);
+      expect(style.cupertinoButtons, isTrue);
     });
 
     testWidgets('resolves light and dark colors', (tester) async {
@@ -258,7 +308,7 @@ void main() {
       );
 
       final dark = await resolve(tester, Brightness.dark);
-      expect(argb(dark.backgroundColor), 0xFF3A3A3C);
+      expect(argb(dark.backgroundColor), 0xFF636366);
       expect(
         argb(dark.foregroundColor),
         argb(CupertinoColors.label.darkColor),
@@ -269,7 +319,7 @@ void main() {
       );
     });
 
-    testWidgets('shows chevrons and a checkmark Done', (tester) async {
+    Future<(FocusNode, FocusNode)> pumpPreset(WidgetTester tester) async {
       final a = FocusNode();
       final b = FocusNode();
       addTearDown(() {
@@ -293,11 +343,66 @@ void main() {
 
       a.requestFocus();
       await tester.pumpAndSettle();
+      return (a, b);
+    }
+
+    testWidgets('shows chevrons and a plain checkmark Done', (tester) async {
+      await pumpPreset(tester);
 
       expect(find.byIcon(CupertinoIcons.chevron_up), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.chevron_down), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
       expect(find.text('Done'), findsNothing);
+    });
+
+    testWidgets('uses iOS buttons: no ripple, no tooltips', (tester) async {
+      final (a, b) = await pumpPreset(tester);
+      final bar = find.byType(KeyboardBar);
+
+      expect(
+        find.descendant(of: bar, matching: find.byType(InkWell)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: bar, matching: find.byType(Tooltip)),
+        findsNothing,
+      );
+      expect(find.bySemanticsLabel('Next'), findsOneWidget);
+      expect(find.bySemanticsLabel('Done'), findsOneWidget);
+
+      await tester.tap(find.byIcon(CupertinoIcons.chevron_down));
+      await tester.pumpAndSettle();
+      expect(b.hasFocus, isTrue);
+
+      await tester.tap(find.byIcon(CupertinoIcons.checkmark_alt));
+      await tester.pumpAndSettle();
+      expect(b.hasFocus, isFalse);
+      expect(a.hasFocus, isFalse);
+    });
+
+    testWidgets('pressed buttons fade instead of rippling', (tester) async {
+      await pumpPreset(tester);
+
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.byIcon(CupertinoIcons.checkmark_alt),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(CupertinoIcons.checkmark_alt)),
+      );
+      await tester.pump();
+      expect(opacity(), lessThan(1));
+
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
     });
 
     test('lerp keeps dynamic colors dynamic', () {
