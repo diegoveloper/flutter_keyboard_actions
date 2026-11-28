@@ -1,4 +1,8 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoColors, CupertinoDynamicColor, CupertinoIcons;
 import 'package:flutter/material.dart';
+
+import '../bar/keyboard_bar.dart';
 
 /// Visual configuration for the keyboard action bar.
 ///
@@ -44,6 +48,13 @@ class KeyboardActionsThemeData
   /// Space between the bar and the system keyboard.
   final double? keyboardGap;
 
+  /// Space between the bar and each screen edge.
+  ///
+  /// Only applies while the bar floats, that is when it has rounded corners
+  /// and [integratedBar] is not true. A flush bar always spans the full
+  /// width, and custom keyboard footers are never inset.
+  final double? horizontalMargin;
+
   /// Horizontal padding around the bar content.
   final EdgeInsetsGeometry? padding;
 
@@ -58,6 +69,28 @@ class KeyboardActionsThemeData
 
   /// Icon for the "next field" button.
   final Widget? nextIcon;
+
+  /// When set, Done is shown as this icon instead of the [doneText] label.
+  /// The label is still used as the tooltip.
+  final Widget? doneIcon;
+
+  /// Replaces the content of the bar (arrows and Done / Submit).
+  ///
+  /// The bar keeps its background, shape, margin and position, and the
+  /// package still handles focus, scrolling and the keyboard. Takes precedence
+  /// over `KeyboardField.toolbarButtons`.
+  ///
+  /// ```dart
+  /// barBuilder: (context, bar) => Row(
+  ///   children: [
+  ///     IconButton(onPressed: bar.onPrevious, icon: Icon(Icons.expand_less)),
+  ///     IconButton(onPressed: bar.onNext, icon: Icon(Icons.expand_more)),
+  ///     const Spacer(),
+  ///     TextButton(onPressed: bar.onDone, child: Text(bar.doneText)),
+  ///   ],
+  /// ),
+  /// ```
+  final KeyboardBarBuilder? barBuilder;
 
   /// When true, the bar sits flush against the system keyboard, with no gap
   /// and no rounded corners on iOS 26+. Classic accessory view look.
@@ -77,15 +110,56 @@ class KeyboardActionsThemeData
     this.elevation,
     this.borderRadius,
     this.keyboardGap,
+    this.horizontalMargin,
     this.padding,
     this.doneTextStyle,
     this.submitTextStyle,
     this.previousIcon,
     this.nextIcon,
+    this.doneIcon,
+    this.barBuilder,
     this.integratedBar,
     this.doneText,
     this.submitText,
   });
+
+  /// Ready-made iOS 26 look: a floating pill inset from the screen edges,
+  /// chevrons on the left and a checkmark Done on the right, in light and
+  /// dark mode.
+  ///
+  /// Opt-in, and it applies on every platform it is given to. To use it only
+  /// on iOS, choose it at the call site. Override single values with
+  /// [copyWith]:
+  ///
+  /// ```dart
+  /// KeyboardActionsTheme(
+  ///   data: KeyboardActionsThemeData.cupertino().copyWith(horizontalMargin: 12),
+  ///   child: MaterialApp(...),
+  /// )
+  /// ```
+  factory KeyboardActionsThemeData.cupertino() {
+    return const KeyboardActionsThemeData(
+      barColor: CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFFFFFF),
+        darkColor: Color(0xFF3A3A3C),
+      ),
+      foregroundColor: CupertinoColors.label,
+      disabledColor: CupertinoColors.tertiaryLabel,
+      barHeight: 44,
+      elevation: 2,
+      borderRadius: BorderRadius.all(Radius.circular(22)),
+      keyboardGap: 8,
+      horizontalMargin: 8,
+      padding: EdgeInsets.symmetric(horizontal: 4),
+      submitTextStyle: TextStyle(
+        color: CupertinoColors.systemBlue,
+        fontWeight: FontWeight.w600,
+      ),
+      previousIcon: Icon(CupertinoIcons.chevron_up),
+      nextIcon: Icon(CupertinoIcons.chevron_down),
+      doneIcon: _CupertinoDoneIcon(),
+    );
+  }
 
   @override
   KeyboardActionsThemeData copyWith({
@@ -96,11 +170,14 @@ class KeyboardActionsThemeData
     double? elevation,
     BorderRadius? borderRadius,
     double? keyboardGap,
+    double? horizontalMargin,
     EdgeInsetsGeometry? padding,
     TextStyle? doneTextStyle,
     TextStyle? submitTextStyle,
     Widget? previousIcon,
     Widget? nextIcon,
+    Widget? doneIcon,
+    KeyboardBarBuilder? barBuilder,
     bool? integratedBar,
     String? doneText,
     String? submitText,
@@ -113,11 +190,14 @@ class KeyboardActionsThemeData
       elevation: elevation ?? this.elevation,
       borderRadius: borderRadius ?? this.borderRadius,
       keyboardGap: keyboardGap ?? this.keyboardGap,
+      horizontalMargin: horizontalMargin ?? this.horizontalMargin,
       padding: padding ?? this.padding,
       doneTextStyle: doneTextStyle ?? this.doneTextStyle,
       submitTextStyle: submitTextStyle ?? this.submitTextStyle,
       previousIcon: previousIcon ?? this.previousIcon,
       nextIcon: nextIcon ?? this.nextIcon,
+      doneIcon: doneIcon ?? this.doneIcon,
+      barBuilder: barBuilder ?? this.barBuilder,
       integratedBar: integratedBar ?? this.integratedBar,
       doneText: doneText ?? this.doneText,
       submitText: submitText ?? this.submitText,
@@ -135,11 +215,14 @@ class KeyboardActionsThemeData
       elevation: other.elevation,
       borderRadius: other.borderRadius,
       keyboardGap: other.keyboardGap,
+      horizontalMargin: other.horizontalMargin,
       padding: other.padding,
       doneTextStyle: other.doneTextStyle,
       submitTextStyle: other.submitTextStyle,
       previousIcon: other.previousIcon,
       nextIcon: other.nextIcon,
+      doneIcon: other.doneIcon,
+      barBuilder: other.barBuilder,
       integratedBar: other.integratedBar,
       doneText: other.doneText,
       submitText: other.submitText,
@@ -156,24 +239,33 @@ class KeyboardActionsThemeData
     // halfway point.
     final snapToOther = t >= 0.5;
     return KeyboardActionsThemeData(
-      barColor: Color.lerp(barColor, other.barColor, t),
-      foregroundColor: Color.lerp(foregroundColor, other.foregroundColor, t),
-      disabledColor: Color.lerp(disabledColor, other.disabledColor, t),
+      barColor: _lerpColor(barColor, other.barColor, t),
+      foregroundColor: _lerpColor(foregroundColor, other.foregroundColor, t),
+      disabledColor: _lerpColor(disabledColor, other.disabledColor, t),
       barHeight: _lerpDouble(barHeight, other.barHeight, t),
       elevation: _lerpDouble(elevation, other.elevation, t),
       borderRadius: BorderRadius.lerp(borderRadius, other.borderRadius, t),
       keyboardGap: _lerpDouble(keyboardGap, other.keyboardGap, t),
+      horizontalMargin:
+          _lerpDouble(horizontalMargin, other.horizontalMargin, t),
       padding: EdgeInsetsGeometry.lerp(padding, other.padding, t),
       doneTextStyle: TextStyle.lerp(doneTextStyle, other.doneTextStyle, t),
       submitTextStyle:
           TextStyle.lerp(submitTextStyle, other.submitTextStyle, t),
       previousIcon: snapToOther ? other.previousIcon : previousIcon,
       nextIcon: snapToOther ? other.nextIcon : nextIcon,
+      doneIcon: snapToOther ? other.doneIcon : doneIcon,
+      barBuilder: snapToOther ? other.barBuilder : barBuilder,
       integratedBar: snapToOther ? other.integratedBar : integratedBar,
       doneText: snapToOther ? other.doneText : doneText,
       submitText: snapToOther ? other.submitText : submitText,
     );
   }
+
+  /// Color.lerp flattens a CupertinoDynamicColor into its light variant, which
+  /// would paint the preset light in dark mode while a theme animates.
+  static Color? _lerpColor(Color? a, Color? b, double t) =>
+      a == b ? a : Color.lerp(a, b, t);
 
   static double? _lerpDouble(double? a, double? b, double t) {
     if (a == null && b == null) return null;
@@ -191,11 +283,14 @@ class KeyboardActionsThemeData
         other.elevation == elevation &&
         other.borderRadius == borderRadius &&
         other.keyboardGap == keyboardGap &&
+        other.horizontalMargin == horizontalMargin &&
         other.padding == padding &&
         other.doneTextStyle == doneTextStyle &&
         other.submitTextStyle == submitTextStyle &&
         other.previousIcon == previousIcon &&
         other.nextIcon == nextIcon &&
+        other.doneIcon == doneIcon &&
+        other.barBuilder == barBuilder &&
         other.integratedBar == integratedBar &&
         other.doneText == doneText &&
         other.submitText == submitText;
@@ -210,15 +305,40 @@ class KeyboardActionsThemeData
         elevation,
         borderRadius,
         keyboardGap,
+        horizontalMargin,
         padding,
         doneTextStyle,
         submitTextStyle,
         previousIcon,
         nextIcon,
+        doneIcon,
+        barBuilder,
         integratedBar,
         doneText,
         submitText,
       );
+}
+
+/// Checkmark in a filled circle, the iOS 26 Done button.
+class _CupertinoDoneIcon extends StatelessWidget {
+  const _CupertinoDoneIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: CupertinoColors.systemBlue.resolveFrom(context),
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        CupertinoIcons.checkmark,
+        size: 18,
+        color: CupertinoColors.white,
+      ),
+    );
+  }
 }
 
 /// Applies a [KeyboardActionsThemeData] to every `KeyboardActions` below it.

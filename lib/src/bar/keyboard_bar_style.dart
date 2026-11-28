@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoDynamicColor;
 import 'package:flutter/material.dart';
 
 import '../platform/platform_check.dart';
@@ -20,9 +21,13 @@ class KeyboardBarStyle {
   final TextStyle submitTextStyle;
   final Widget? previousIcon;
   final Widget? nextIcon;
+  final Widget? doneIcon;
 
   /// Gap between bar and system keyboard (iOS 26+).
   final double keyboardGap;
+
+  /// Space between the bar and each screen edge. Zero unless the bar floats.
+  final double horizontalMargin;
 
   const KeyboardBarStyle({
     required this.backgroundColor,
@@ -36,7 +41,9 @@ class KeyboardBarStyle {
     this.submitTextStyle = const TextStyle(fontWeight: FontWeight.w600),
     this.previousIcon,
     this.nextIcon,
+    this.doneIcon,
     this.keyboardGap = 0,
+    this.horizontalMargin = 0,
   });
 
   /// Resolves the bar style from [theme] and the ambient Material theme.
@@ -52,33 +59,49 @@ class KeyboardBarStyle {
     final rounded =
         !integratedBar && PlatformCheck.isIOS26OrAbove && keyboardShowing;
 
-    final foregroundColor = data.foregroundColor ?? scheme.primary;
+    // Theme colors may be CupertinoDynamicColors (see the cupertino preset);
+    // resolve them here so light and dark mode both paint correctly.
+    Color? resolveColor(Color? color) =>
+        CupertinoDynamicColor.maybeResolve(color, context);
+
+    TextStyle label(TextStyle base, TextStyle? custom) {
+      final merged = base.merge(custom);
+      return merged.copyWith(color: resolveColor(merged.color));
+    }
+
+    final foregroundColor =
+        resolveColor(data.foregroundColor) ?? scheme.primary;
+    final borderRadius =
+        data.borderRadius ?? (rounded ? BorderRadius.circular(20) : null);
+    final floating = !integratedBar && borderRadius != null;
 
     return KeyboardBarStyle(
-      backgroundColor: data.barColor ??
+      backgroundColor: resolveColor(data.barColor) ??
           (materialTheme.useMaterial3
               ? scheme.surfaceContainerHigh
               : (materialTheme.brightness == Brightness.dark
                   ? const Color(0xFF2C2C2E)
                   : const Color(0xFFD1D5DB))),
       foregroundColor: foregroundColor,
-      disabledColor: data.disabledColor ?? materialTheme.disabledColor,
+      disabledColor:
+          resolveColor(data.disabledColor) ?? materialTheme.disabledColor,
       height: data.barHeight ?? 46,
       elevation: data.elevation ?? (materialTheme.useMaterial3 ? 0 : 12),
-      borderRadius:
-          data.borderRadius ?? (rounded ? BorderRadius.circular(20) : null),
+      borderRadius: borderRadius,
       padding: data.padding ?? const EdgeInsets.symmetric(horizontal: 2),
-      doneTextStyle: TextStyle(
-        color: foregroundColor,
-        fontWeight: FontWeight.bold,
-      ).merge(data.doneTextStyle),
-      submitTextStyle: TextStyle(
-        color: foregroundColor,
-        fontWeight: FontWeight.w600,
-      ).merge(data.submitTextStyle),
+      doneTextStyle: label(
+        TextStyle(color: foregroundColor, fontWeight: FontWeight.bold),
+        data.doneTextStyle,
+      ),
+      submitTextStyle: label(
+        TextStyle(color: foregroundColor, fontWeight: FontWeight.w600),
+        data.submitTextStyle,
+      ),
       previousIcon: data.previousIcon,
       nextIcon: data.nextIcon,
+      doneIcon: data.doneIcon,
       keyboardGap: data.keyboardGap ?? (rounded ? 8 : 0),
+      horizontalMargin: floating ? (data.horizontalMargin ?? 0) : 0,
     );
   }
 }

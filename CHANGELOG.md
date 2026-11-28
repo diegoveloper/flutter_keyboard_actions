@@ -1,3 +1,11 @@
+## [Unreleased]
+
+* #274 `horizontalMargin` theme option: insets the floating bar from the screen edges. A flush or `integratedBar` bar keeps its full width, and custom footers are not affected.
+* #274 `KeyboardActionsThemeData.cupertino()`: opt-in iOS 26 preset with a floating pill, chevrons and a checkmark Done, in light and dark mode. The package now depends on `cupertino_icons` so the preset icons render in every app.
+* #274 `doneIcon` theme option: show Done as an icon instead of a label.
+* #274 `barBuilder` theme option: replace the content of the bar while the package keeps positioning, focus and scrolling. Receives `KeyboardBarDetails` with the field state and the Previous / Next / Done / Submit callbacks.
+* Theme colors may be `CupertinoDynamicColor`s; they are resolved for the current brightness.
+
 ## [5.0.3]
 
 * #270 Keep the toolbar on the keyboard inside a nested `Navigator`. The bar is inserted into that navigator's overlay, which an ancestor `Scaffold` has already lifted above the keyboard, so the window inset must not be applied a second time.

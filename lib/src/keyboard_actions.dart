@@ -971,21 +971,26 @@ class KeyboardActionsState extends State<KeyboardActions>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showBar)
-          KeyboardBar(
-            style: style,
-            showNavigation: showNav,
-            canGoPrevious: index > 0,
-            canGoNext: index >= 0 && index < nodes.length - 1,
-            showDone: (field?.widget.showDone ?? true) && !showSubmit,
-            showSubmit: showSubmit,
-            doneText: widget.doneText ?? themeData?.doneText ?? 'Done',
-            submitText: widget.submitText ?? themeData?.submitText ?? 'Submit',
-            trailingButtons: field?.widget.toolbarButtons,
-            focusNode: _current,
-            onPrevious: _goPrevious,
-            onNext: _goNext,
-            onDone: _dismiss,
-            onSubmit: _onSubmit,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: style.horizontalMargin),
+            child: KeyboardBar(
+              style: style,
+              showNavigation: showNav,
+              canGoPrevious: index > 0,
+              canGoNext: index >= 0 && index < nodes.length - 1,
+              showDone: (field?.widget.showDone ?? true) && !showSubmit,
+              showSubmit: showSubmit,
+              doneText: widget.doneText ?? themeData?.doneText ?? 'Done',
+              submitText:
+                  widget.submitText ?? themeData?.submitText ?? 'Submit',
+              trailingButtons: field?.widget.toolbarButtons,
+              builder: themeData?.barBuilder,
+              focusNode: _current,
+              onPrevious: _goPrevious,
+              onNext: _goNext,
+              onDone: _dismiss,
+              onSubmit: _onSubmit,
+            ),
           ),
         if (_footer != null)
           Padding(

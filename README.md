@@ -227,10 +227,13 @@ Resolution order: `KeyboardActions.theme` → `KeyboardActionsTheme` → `ThemeD
 | `elevation` | `0` (M3) / `12` (M2) | Material elevation |
 | `borderRadius` | pill on iOS 26+ | Corner radius |
 | `keyboardGap` | `8` on iOS 26+, else `0` | Space between bar and keyboard |
+| `horizontalMargin` | `0` | Space from the screen edges, only while the bar floats |
 | `padding` | `horizontal: 2` | Padding around bar content |
 | `doneTextStyle` | bold, `foregroundColor` | Done label style |
 | `submitTextStyle` | w600, `foregroundColor` | Submit label style |
 | `previousIcon` / `nextIcon` | chevrons | Custom arrow icons |
+| `doneIcon` | none | Show Done as an icon instead of a label |
+| `barBuilder` | none | Replace the content of the bar |
 | `doneText` | `'Done'` | Done label, set here to localize app-wide |
 | `submitText` | `'Submit'` | Submit label |
 | `integratedBar` | `false` | Flush bar against the keyboard |
@@ -249,6 +252,45 @@ KeyboardActions(
   child: ...,
 )
 ```
+
+`horizontalMargin` insets the bar from the screen edges while it floats (rounded corners and no `integratedBar`). A flush bar always spans the full width, and custom keyboard footers are never inset.
+
+### iOS 26 preset
+
+`KeyboardActionsThemeData.cupertino()` is a ready-made iOS 26 look: a floating pill inset from the edges, chevrons on the left and a checkmark Done on the right, in light and dark mode. It is opt-in and applies wherever you use it, so pick it per platform if needed. Override single values with `copyWith`:
+
+```dart
+KeyboardActionsTheme(
+  data: defaultTargetPlatform == TargetPlatform.iOS
+      ? KeyboardActionsThemeData.cupertino().copyWith(horizontalMargin: 12)
+      : const KeyboardActionsThemeData(),
+  child: MaterialApp(...),
+)
+```
+
+It is drawn by Flutter, so it mimics the native accessory bar without the glass effect, and icons are the closest `CupertinoIcons`.
+
+### Custom bar content
+
+`barBuilder` replaces what is inside the bar. The package still positions it, keeps it on the keyboard, moves focus and scrolls. Callbacks are `null` when the action is unavailable, so they disable buttons on their own:
+
+```dart
+KeyboardActionsThemeData(
+  barBuilder: (context, bar) => Row(
+    children: [
+      IconButton(onPressed: bar.onPrevious, icon: const Icon(Icons.expand_less)),
+      IconButton(onPressed: bar.onNext, icon: const Icon(Icons.expand_more)),
+      const Spacer(),
+      TextButton(
+        onPressed: bar.onSubmit ?? bar.onDone,
+        child: Text(bar.showSubmit ? bar.submitText : bar.doneText),
+      ),
+    ],
+  ),
+)
+```
+
+`barBuilder` takes precedence over `KeyboardField.toolbarButtons`.
 
 ---
 
