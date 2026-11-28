@@ -50,7 +50,7 @@ class _Home extends StatelessWidget {
           (_) => const SimplePage()),
       _Demo('Form + navigation', 'Prev / Next / Done / Submit', Icons.list_alt,
           (_) => const FormPage()),
-      _Demo('Theming', 'Colors, height, labels, icons via theme',
+      _Demo('Theming', 'Presets, iOS 26 look, custom bar content',
           Icons.color_lens_outlined, (_) => const ThemingPage()),
       _Demo(
           'Integrated bar',
